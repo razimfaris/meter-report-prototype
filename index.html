@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Meter Report Prototype – Scan → OCR → Report</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;margin:16px;color:#111827}
+  .container{max-width:980px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 8px}
+  .muted{color:#6b7280}
+  .card{border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin:12px 0}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  label{font-size:12px;color:#6b7280}
+  input[type=text]{width:100%;padding:8px;border:1px solid #e5e7eb;border-radius:8px}
+  button{padding:10px 14px;border:1px solid #0ea5e9;background:#0ea5e9;color:white;border-radius:10px;cursor:pointer}
+  .btn-secondary{background:white;color:#0ea5e9}
+  @page{size:A4;margin:16mm}
+  .report{font-family:Arial,Helvetica,sans-serif;color:#111827}
+  .header{display:flex;align-items:center;gap:16px}
+  .logo{width:64px;height:64px;object-fit:contain}
+  .title{font-size:20px;font-weight:700;line-height:1.2}
+  .subtitle{color:#6b7280;font-size:12px}
+  .badge{border:1px solid #0ea5e9;color:#0ea5e9;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;margin-left:auto}
+  .hl{height:1px;background:#e5e7eb;margin:10px 0}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:12px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+  .section{margin-top:14px}
+  .section h3{font-size:13px;margin:0 0 6px;color:#6b7280;text-transform:uppercase;letter-spacing:.06em}
+  .cardr{border:1px solid #e5e7eb;border-radius:8px;padding:10px}
+  .field{display:grid;grid-template-columns:140px 1fr;gap:10px;font-size:12px}
+  .label{color:#6b7280}
+  .value{font-weight:600}
+  .photos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .photo{border:1px solid #e5e7eb;border-radius:8px;height:170px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .photo img{width:100%;height:100%;object-fit:cover}
+  .table{width:100%;border-collapse:collapse;font-size:12px}
+  .table th,.table td{border:1px solid #e5e7eb;padding:6px 8px;text-align:left}
+  .table th{background:#f8fafc;font-size:11px;letter-spacing:.03em;color:#6b7280}
+  .footer{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  .sign{border:1px dashed #e5e7eb;border-radius:8px;padding:8px;height:90px}
+  .sign small{color:#6b7280}
+  .qr{width:84px;height:84px;border:1px solid #e5e7eb;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;color:#6b7280}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Meter Report Prototype</h1>
+  <div class="muted">Scan one Work Order → OCR the 3 fields → review/edit → generate A4 report (print to PDF).</div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>Upload Scan (JPG/PNG image page)</label>
+        <input id="scanInput" type="file" accept="image/*"/>
+        <div style="margin-top:8px">
+          <button id="runOcr">Run OCR</button>
+          <button id="clearOcr" class="btn-secondary">Clear</button>
+        </div>
+      </div>
+      <div>
+        <img id="preview" style="max-width:100%;max-height:220px;border:1px solid #e5e7eb;border-radius:8px"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label>Work Order No.</label>
+        <input id="wo" type="text" placeholder="WO-123456"/>
+      </div>
+      <div>
+        <label>Old Meter Serial</label>
+        <input id="oldSerial" type="text" placeholder="OLD-123456789"/>
+      </div>
+      <div style="grid-column:1 / span 2">
+        <label>Address</label>
+        <input id="address" type="text" placeholder="12, Jalan …, 12000 …"/>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <button id="buildReport">Generate Report</button>
+    <button id="printReport" class="btn-secondary">Print/Save PDF</button>
+  </div>
+
+  <div id="reportRoot" class="card">
+    <div id="report" class="report">
+      <div class="header">
+        <img class="logo" src="" alt="Logo" id="logo"/>
+        <div>
+          <div class="title">Meter Replacement Report</div>
+          <div class="subtitle">Project: <strong>PBAPP/OP/77/25 – SPT</strong> • Report ID: <strong id="rid">MRR-YYYY-000001</strong></div>
+        </div>
+        <div class="badge">A4 • One Page</div>
+      </div>
+      <div class="hl"></div>
+
+      <div class="section cardr">
+        <h3>Job Summary</h3>
+        <div class="grid">
+          <div class="field"><div class="label">Work Order No.</div><div class="value" id="vwo">—</div></div>
+          <div class="field"><div class="label">Job Date</div><div class="value" id="vdate">—</div></div>
+          <div class="field"><div class="label">Installer</div><div class="value">—</div></div>
+          <div class="field"><div class="label">Supervisor</div><div class="value">—</div></div>
+          <div class="field"><div class="label">Customer Name</div><div class="value">—</div></div>
+          <div class="field"><div class="label">Account No.</div><div class="value">—</div></div>
+          <div class="field" style="grid-column:1 / span 2"><div class="label">Address</div><div class="value" id="vaddr">—</div></div>
+          <div class="field"><div class="label">Old Meter Serial</div><div class="value" id="vold">—</div></div>
+          <div class="field"><div class="label">GPS</div><div class="value">—</div></div>
+        </div>
+      </div>
+
+      <div class="section row2">
+        <div class="cardr">
+          <h3>Old Meter</h3>
+          <div class="grid">
+            <div class="field"><div class="label">Brand/Model</div><div class="value">—</div></div>
+            <div class="field"><div class="label">Serial No.</div><div class="value" id="vold2">—</div></div>
+            <div class="field"><div class="label">Size</div><div class="value">—</div></div>
+            <div class="field"><div class="label">Last Reading</div><div class="value">—</div></div>
+          </div>
+        </div>
+        <div class="cardr">
+          <h3>New Meter</h3>
+          <div class="grid">
+            <div class="field"><div class="label">Brand/Model</div><div class="value">—</div></div>
+            <div class="field"><div class="label">Serial No.</div><div class="value">—</div></div>
+            <div class="field"><div class="label">Size</div><div class="value">—</div></div>
+            <div class="field"><div class="label">Initial Reading</div><div class="value">—</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section cardr">
+        <h3>Photo Evidence</h3>
+        <div class="photos">
+          <div class="photo"><small>Before (attach later)</small></div>
+          <div class="photo"><small>After (attach later)</small></div>
+          <div class="photo"><small>Old Serial/Reading (attach later)</small></div>
+          <div class="photo"><small>New Serial/Reading (attach later)</small></div>
+        </div>
+      </div>
+
+      <div class="section row2">
+        <div class="cardr">
+          <h3>Materials Used</h3>
+          <table class="table">
+            <thead><tr><th>Item</th><th>Qty</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>—</td><td>—</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="cardr">
+          <h3>Remarks</h3>
+          <div class="field"><div class="label">Condition</div><div class="value">—</div></div>
+          <div class="field"><div class="label">Pressure</div><div class="value">—</div></div>
+          <div class="field"><div class="label">Notes</div><div class="value">—</div></div>
+          <div class="meta">
+            <div id="vgen">Generated: —</div>
+            <div class="qr"><small>QR</small></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <div class="sign">
+          <strong>Installer Signature</strong><br/><br/>
+          <small>Name: ____________________________  Date: _____________</small>
+        </div>
+        <div class="sign">
+          <strong>Customer Signature</strong><br/><br/>
+          <small>Name: ____________________________  Date: _____________</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $ = (id)=>document.getElementById(id);
+const scanInput = $('scanInput');
+const preview = $('preview');
+const runOcrBtn = $('runOcr');
+const clearOcrBtn = $('clearOcr');
+const wo = $('wo');
+const oldSerial = $('oldSerial');
+const address = $('address');
+const vwo = $('vwo');
+const vold = $('vold');
+const vold2 = $('vold2');
+const vaddr = $('vaddr');
+const vdate = $('vdate');
+const vgen = $('vgen');
+const rid = $('rid');
+let loadedImageURL = '';
+
+scanInput.addEventListener('change', async (e)=>{
+  const f = e.target.files?.[0];
+  if(!f) return;
+  if(f.type === 'application/pdf'){
+    alert('For this prototype, please upload JPG/PNG.');
+    scanInput.value = '';
+    return;
+  }
+  loadedImageURL = URL.createObjectURL(f);
+  preview.src = loadedImageURL;
+});
+
+clearOcrBtn.addEventListener('click', ()=>{
+  wo.value = '';
+  oldSerial.value = '';
+  address.value = '';
+});
+
+runOcrBtn.addEventListener('click', async ()=>{
+  if(!loadedImageURL){ alert('Upload a scan first.'); return; }
+  runOcrBtn.disabled = true; runOcrBtn.textContent = 'OCR running…';
+  try{
+    const { createWorker } = Tesseract;
+    const worker = await createWorker('eng');
+    const { data:{ text } } = await worker.recognize(loadedImageURL);
+    await worker.terminate();
+    const t = text.replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
+    const full = t.join(' ');
+    const woMatch = full.match(/WO[-\s:]?\s*([A-Z0-9]{4,})/i) || full.match(/Work\s*Order\s*(No\.?|#|:)\s*([A-Z0-9-]{4,})/i);
+    if(woMatch){ wo.value = woMatch[1] || woMatch[2] || ''; }
+    const serialMatch = full.match(/(old\s*meter|meter\s*lama|meter\s*no\.|serial)\s*[:#]?\s*([A-Z0-9\-/]{5,})/i);
+    if(serialMatch){ oldSerial.value = serialMatch[2]; }
+    else {
+      const tokens = full.match(/[A-Z0-9\-/]{8,15}/gi) || [];
+      const cand = tokens.find(x=>/[0-9]/.test(x));
+      if(cand) oldSerial.value = cand;
+    }
+    const addrLine = t.find(line=>/\b\d{5}\b/.test(line)) || t.sort((a,b)=>b.length-a.length)[0] || '';
+    address.value = addrLine;
+  }catch(err){
+    console.error(err);
+    alert('OCR error. You can type the fields manually.');
+  }finally{
+    runOcrBtn.disabled = false; runOcrBtn.textContent = 'Run OCR';
+  }
+});
+
+$('buildReport').addEventListener('click', ()=>{
+  vwo.textContent = wo.value || '—';
+  vold.textContent = oldSerial.value || '—';
+  vold2.textContent = oldSerial.value || '—';
+  vaddr.textContent = address.value || '—';
+  const d = new Date();
+  const pad = (n)=>String(n).padStart(2,'0');
+  vdate.textContent = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  vgen.textContent = `Generated: ${vdate.textContent}`;
+  rid.textContent = `MRR-${d.getFullYear()}-${Math.floor(Math.random()*900000+100000)}`;
+  document.getElementById('reportRoot').scrollIntoView({behavior:'smooth'});
+});
+
+$('printReport').addEventListener('click', ()=>{
+  window.print();
+});
+</script>
+</body>
+</html>
